@@ -1,0 +1,7 @@
+ultralytics
+gradio
+requests
+pandas
+matplotlib
+opencv-python
+lap
