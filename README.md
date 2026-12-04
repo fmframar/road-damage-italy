@@ -13,7 +13,52 @@ Course project, CSCI 4052U Machine Learning II, Ontario Tech University (Fall 20
 
 ## 1. The problem
 
-*(TODO)*
+**Why it matters.** Road damage is a real problem in many Italian cities, and Rome is the
+best-known case. Between 2020 and 2021 the city's reporting system collected about
+**11,000 reports of damaged road surface**
+([ACOS, Roma Capitale](https://www.agenzia.roma.it/documenti/schede/sinistri_e_risarcimenti_danni_da_mancata_manutenzione_stradale_def.pdf)),
+and every year **300 to 600 road works** are opened only to repair the asphalt
+([Avvenire, 2026](https://www.avvenire.it/economia/motori/roma-migliora-ma-resta-la-capitale-delle-buche_103734)).
+The situation is improving, but Rome is still described as Italy's "capital of potholes".
+This is why the project uses a dataset of road images collected in Rome.
+
+Today, in Italy as elsewhere, potholes are found by people. In Oshawa (Ontario), where this
+project was developed, residents report them through the city's online service
+([Service Oshawa – Report Pothole](https://oshawa.ca/en/transportation-parking/road-maintenance.aspx))
+or by phone, and Ontario cities must also patrol their roads and repair potholes within the
+times set by the provincial *Minimum Maintenance Standards*. Both ways depend on someone
+noticing the damage and describing where it is.
+
+**Goal.** A camera on a vehicle that drives around the city every day (a bus, a garbage truck)
+could find road damage **automatically**: given a road image, find every **pothole**,
+**crack** and **manhole** and draw a box around it (object detection). Manholes are not damage,
+but they are included on purpose: a dark round shape on the asphalt is exactly what a detector
+could confuse with a pothole. With a video, the same damage must be counted only once
+(tracking), to answer the question a city really has: *how many potholes are there in this street?*
+
+**Why classical image processing is not enough.** A pothole is darker than the asphalt
+and a crack is a thin edge, so the obvious classical approach is to look for dark pixels
+(thresholding) or for edges (Canny). The figure shows what happens on real images:
+shadows of buildings and cars are darker than any pothole, road markings, cars and trees
+give more edges than the damage, and a manhole gives the same response as a pothole,
+while a thin crack can give no response at all. These methods react to **contrast**,
+not to **what the object is**, and in real driving conditions (sun, shadows, wet asphalt,
+different cameras) no fixed threshold works.
+
+![Classical image processing: thresholding and Canny edges on three Rome test images](figures/classical_baseline.png)
+
+**The neural network approach.** A convolutional neural network does not use rules
+written by hand: it **learns** what a pothole, a crack and a manhole look like from
+thousands of labelled examples, including the context around them (a shadow has the shape
+of the object that casts it, a manhole is round and regular, a pothole has broken edges).
+We use **YOLO11n**, a small and fast object detector pretrained on COCO, and fine-tune it
+on images of Italian roads.
+
+**Questions the project answers.**
+1. Is fine-tuning needed, or can a general model that understands text (YOLO-World) find road damage on its own?
+2. How much do COCO pretraining, image resolution and data augmentation help?
+3. Is the model fast enough for a car without a GPU?
+4. Does a model trained in Rome still work on roads of another country (Czech Republic)?
 
 ## 2. How to run the project
 
