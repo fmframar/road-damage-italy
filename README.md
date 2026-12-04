@@ -390,6 +390,36 @@ mAP50 over the 2 shared classes (pothole, crack):
 | light augmentation | 0.165 | 0.014 | −92% |
 | **strong augmentation** | 0.137 | **0.055** | **−60%** |
 
+**Why does a model trained in Rome work so much worse in the Czech Republic?** "A road is a
+road" for a person, but not for a network: it learns the statistical regularities of its
+training images, and when new images are systematically different, it makes more mistakes
+(**domain shift**). Looking at the predictions image by image
+([`figures/czech_predictions.png`](figures/czech_predictions.png)) shows two different causes.
+
+1. **The images are really different.** All the Rome images come from the same GoPro, at the
+   same height and angle, with the orange car hood at the bottom, in the light of Rome in
+   February, on Italian asphalt with Italian road markings. The network learned to rely on
+   these details too. The Czech images come from another camera (square 600×600 images, no
+   hood), another angle, another asphalt and other markings: for example, a road arrow is
+   detected as damage, because the model never saw that kind of arrow in Rome.
+2. **The labels are drawn differently.** In the Rome dataset a crack is labelled as a damaged
+   **area** (one box around the whole broken zone). In RDD2022 every crack is a **line**
+   (longitudinal, transverse...) with its own thin box. In image `Czech_003364` the model finds
+   the damaged zone and draws one large box, as it learned in Rome, while RDD has three small
+   boxes inside it: the large box overlaps each small one with IoU < 0.5, so the metric counts
+   one false alarm and three missed cracks. On the other hand, thin isolated cracks, carefully
+   labelled in RDD, are often ignored, because in Rome a single thin crack was usually not
+   labelled on its own.
+
+So part of the ~80% drop is a real failure of the model (cause 1) and part is a difference in
+the labelling rules that the metric cannot see (cause 2); the numbers alone cannot separate
+them. A clue for cause 1: the model trained with **strong augmentation**, which saw more varied
+images (brightness, rotation, zoom), loses the least (−60% instead of −79%): more variety during
+training means less dependence on the details of Rome. It is worse on Rome, though, so there is
+a trade-off between in-domain accuracy and robustness.
+
+![True boxes (green) vs predictions (red) on Czech images](figures/czech_predictions.png)
+
 ### Speed and size (one image at a time, Kaggle: CPU and Tesla T4 GPU)
 
 | Model | Parameters | GFLOPs | Weights | CPU | GPU (T4) |
