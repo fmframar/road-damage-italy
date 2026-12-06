@@ -13,338 +13,103 @@ Course project, CSCI 4052U Machine Learning II, Ontario Tech University (Fall 20
 
 ## 1. The problem
 
-**Why it matters.** Road damage is a real problem in many Italian cities, and Rome is the
-best-known case. Between 2020 and 2021 the city's reporting system collected about
-**11,000 reports of damaged road surface**
+Road damage is a real problem in many Italian cities, and Rome is the best-known case: in
+2020-2021 the city's reporting system collected about **11,000 reports of damaged road surface**
 ([ACOS, Roma Capitale](https://www.agenzia.roma.it/documenti/schede/sinistri_e_risarcimenti_danni_da_mancata_manutenzione_stradale_def.pdf)),
-and every year **300 to 600 road works** are opened only to repair the asphalt
+and every year 300 to 600 road works are opened only to repair the asphalt
 ([Avvenire, 2026](https://www.avvenire.it/economia/motori/roma-migliora-ma-resta-la-capitale-delle-buche_103734)).
-The situation is improving, but Rome is still described as Italy's "capital of potholes".
-This is why the project uses a dataset of road images collected in Rome.
-
-Today, in Italy as elsewhere, potholes are found by people. In Oshawa (Ontario), where this
-project was developed, residents report them through the city's online service
-([Service Oshawa – Report Pothole](https://oshawa.ca/en/transportation-parking/road-maintenance.aspx))
-or by phone, and Ontario cities must also patrol their roads and repair potholes within the
-times set by the provincial *Minimum Maintenance Standards*. Both ways depend on someone
-noticing the damage and describing where it is.
+Yet potholes are still found by **people**: in Oshawa (Ontario), where this project was
+developed, residents report them online
+([Service Oshawa](https://oshawa.ca/en/transportation-parking/road-maintenance.aspx)) or by
+phone, and cities must patrol their roads to meet the provincial *Minimum Maintenance Standards*.
 
 **Goal.** A camera on a vehicle that drives around the city every day (a bus, a garbage truck)
-could find road damage **automatically**: given a road image, find every **pothole**,
-**crack** and **manhole** and draw a box around it (object detection). Manholes are not damage,
-but they are included on purpose: a dark round shape on the asphalt is exactly what a detector
-could confuse with a pothole. With a video, the same damage must be counted only once
-(tracking), to answer the question a city really has: *how many potholes are there in this street?*
+could do this **automatically**: given a road image, find every **pothole**, **crack** and
+**manhole** and draw a box around it (object detection). Manholes are not damage, but they are
+included on purpose: a dark round shape on the asphalt is exactly what could be confused with a
+pothole. In a video, each damage must be counted once (tracking), to answer the question a city
+really has: *how many potholes are there in this street?*
 
-**Why classical image processing is not enough.** A pothole is darker than the asphalt
-and a crack is a thin edge, so the obvious classical approach is to look for dark pixels
-(thresholding) or for edges (Canny). The figure shows what happens on real images:
-shadows of buildings and cars are darker than any pothole, road markings, cars and trees
-give more edges than the damage, and a manhole gives the same response as a pothole,
-while a thin crack can give no response at all. These methods react to **contrast**,
-not to **what the object is**, and in real driving conditions (sun, shadows, wet asphalt,
-different cameras) no fixed threshold works.
+**Why classical image processing is not enough.** A pothole is darker than the asphalt and a
+crack is a thin edge, so the obvious classical approach is to look for dark pixels
+(thresholding) or for edges (Canny). On real images (figure below) shadows are darker than any
+pothole, cars, trees and road markings give more edges than the damage, a manhole gives the same
+response as a pothole, and a thin crack can give no response at all. These methods react to
+**contrast**, not to **what the object is**, and with changing light, asphalt and cameras no
+fixed threshold works. *(Green boxes: the true damage.)*
 
 ![Classical image processing: thresholding and Canny edges on three Rome test images](figures/classical_baseline.png)
 
-**The neural network approach.** A convolutional neural network does not use rules
-written by hand: it **learns** what a pothole, a crack and a manhole look like from
-thousands of labelled examples, including the context around them (a shadow has the shape
-of the object that casts it, a manhole is round and regular, a pothole has broken edges).
-We use **YOLO11n**, a small and fast object detector pretrained on COCO, and fine-tune it
-on images of Italian roads.
+**The neural network approach.** A convolutional neural network is not given rules written by
+hand: it **learns** what a pothole, a crack and a manhole look like from thousands of labelled
+examples, including their context (a shadow has the shape of the object that casts it, a manhole
+is round and regular, a pothole has broken edges). We fine-tune **YOLO11n**, a small and fast
+detector pretrained on COCO, on images of Italian roads, and ask four questions:
 
-**Questions the project answers.**
-1. Is fine-tuning needed, or can a general model that understands text (YOLO-World) find road damage on its own?
+1. Is fine-tuning needed, or can a general model that understands text (YOLO-World) do it alone?
 2. How much do COCO pretraining, image resolution and data augmentation help?
-3. Is the model fast enough for a car without a GPU?
-4. Does a model trained in Rome still work on roads of another country (Czech Republic)?
+3. Is the model fast enough for a vehicle without a GPU?
+4. Does a model trained in Rome still work on the roads of another country (Czech Republic)?
 
 ## 2. How to run the project
 
-### Quick start: try the app
+**Try the app (2 minutes):** open [`notebooks/demo.ipynb`](notebooks/demo.ipynb) in Google Colab
+(badge above) and run all the cells. The repository already contains the trained weights and
+4 example images: no data download and no training needed. A GPU is optional.
 
-Open [`notebooks/demo.ipynb`](notebooks/demo.ipynb) in Google Colab (badge above) and run all the
-cells: it downloads the repository, which already contains the trained weights (`weights/`) and
-4 example images (`examples/`), and starts the app. No data download and no training needed.
-
-To check the whole pipeline, step by step, use
-[`notebooks/pipeline_test.ipynb`](notebooks/pipeline_test.ipynb) (Colab or Kaggle, about 10 minutes
-on a GPU).
-
-### Running the full pipeline
-
-All the code runs on Google Colab (free T4 GPU). Training was done on Kaggle
-(free T4 GPU, 30 h per week), because Colab stops long GPU sessions.
-
-### Repository structure
+**Check the whole pipeline:** [`notebooks/pipeline_test.ipynb`](notebooks/pipeline_test.ipynb)
+runs every step below on Colab or Kaggle and checks its result (about 10 minutes on a GPU).
 
 ```
 road-damage-italy/
-├── README.md
-├── app.py                  the web application (Gradio)
-├── requirements.txt        libraries to install
-├── scripts/                the pipeline: data, training, evaluation, figures
-├── notebooks/              demo.ipynb (the app) and pipeline_test.ipynb (step-by-step test)
-├── weights/                trained models used by the app
-├── examples/               example images for the app
-└── figures/                figures of the README (made by scripts/make_figures.py)
+├── app.py            the web application (Gradio)
+├── scripts/          the pipeline: data, training, evaluation, figures (details: scripts/README.md)
+├── notebooks/        demo.ipynb (the app) and pipeline_test.ipynb (step-by-step test)
+├── weights/          the two trained models used by the app
+├── examples/         example images for the app
+└── figures/          figures of this README
 ```
 
-All the commands are run from the main folder of the repository
-(e.g. `python scripts/train.py ...`): the scripts read and write `data/` and `runs/`
-there. These two folders are not on GitHub (too big): they are created by the scripts.
+The project is a pipeline of small scripts, run from the main folder. Each one does one step
+and saves its result for the next one (each step is explained in [`scripts/README.md`](scripts/README.md)):
 
-### The pipeline
-
-The project is a pipeline of small scripts. Each script does one step and saves
-its result in a folder that the next step reads:
-
-| Step | Script | What it does | Result |
-|---|---|---|---|
-| 1 | `scripts/download_data.py` | downloads the Rome dataset from Zenodo and unzips it | `data/raw/` |
-| 2 | `scripts/prepare_data.py` | converts the labels to YOLO format and splits the images into train / val / test by groups | `data/yolo/` |
-| 3a | `scripts/download_rdd_czech.py` | downloads RDD2022 from FigShare and keeps only the Czech images | `data/rdd_czech/` |
-| 3b | `scripts/prepare_rdd_czech.py` | converts the Czech images (XML labels) to YOLO format, as an out-of-domain test set | `data/rdd_czech_yolo/` |
-| 4 | `scripts/train.py` | fine-tunes YOLO11n on the Rome train set (7 experiments, one at a time) | `runs/<experiment>/weights/best.pt` |
-| 5 | `scripts/evaluate.py` | measures every trained model on the Rome test set and on the Czech test set | `test_results.csv` |
-| 6 | `scripts/evaluate_zeroshot.py` | zero-shot baseline: YOLO-World with text prompts, no training on our data | printed on screen |
-| 7 | `scripts/benchmark.py` | measures size (parameters, GFLOPs, MB) and speed (ms per image) on CPU and GPU | `benchmark.csv` |
-| 8 | `scripts/make_figures.py` | makes the analysis figures (classical methods, predictions on Rome and Czech) | `figures/*.png` |
-| 9 | `app.py` | Gradio web app: upload a road image or a short video, get the detected damage | public link |
-
-### Step 1: download the data
-
-```bash
-pip install -r requirements.txt
-python scripts/download_data.py
-```
-
-The script asks the Zenodo API which files the dataset record contains,
-downloads them (`archive.zip`, 193.5 MB) and unzips them into `data/raw/`.
-If the file is already there **with the right size**, the download is skipped;
-a half-downloaded file has the wrong size, so it is downloaded again.
-
-### Step 2: prepare the data for YOLO
-
-```bash
-python scripts/prepare_data.py
-```
-
-The script reads every label file, converts the boxes to YOLO format, splits the
-images into train / val / test **by groups** (see [Dataset](#3-dataset)) and writes:
-
-```
-data/yolo/
-├── images/train/  images/val/  images/test/    (.jpg)
-├── labels/train/  labels/val/  labels/test/    (.txt, one line per box: class cx cy w h)
-└── data.yaml                                   (folders + class names, read by YOLO)
-```
-
-Example of the conversion of one box:
-
-```
-original label:  0  0.582812 0.500000  0.626563 0.500000  0.626563 0.613889  0.582812 0.613889
-                 class  x1 y1  x2 y2  x3 y3  x4 y4        (4 corners, normalized 0-1)
-YOLO label:      0  0.604688 0.556944 0.043751 0.113889
-                 class  cx cy  w h                         (center and size, normalized 0-1)
-```
-
-The random seed is fixed (42), so the split is the same every time the script is run.
-
-### Step 3: prepare the Czech test set
-
-To test the model on roads of **another country** (domain shift), we use the
-Czech Republic images of RDD2022 (Arya et al., 2024), available on
-[FigShare](https://figshare.com/articles/dataset/RDD2022_-_The_multi-national_Road_Damage_Dataset_released_through_CRDDC_2022/21431547).
-RDD2022 is a single 13.26 GB zip with one zip per country inside.
-`scripts/download_rdd_czech.py` downloads it, takes out only `Czech.zip`,
-deletes the big file and unzips the Czech data into `data/rdd_czech/`
-(if `data/Czech.zip` is already there, the download is skipped).
-Before downloading 13 GB the script asks for confirmation; `--yes` skips the
-question (used in the notebook, where a checkbox gives the permission instead).
-
-```bash
-python scripts/download_rdd_czech.py        # asks "Continue? (y/n)"
-python scripts/prepare_rdd_czech.py
-```
-
-RDD labels are Pascal VOC XML files with box corners in **pixels**. The script
-divides them by the image size (read from the image itself) and maps the RDD classes
-to ours:
-
-| RDD class | Meaning | Our class |
+| Step | Command | What it does |
 |---|---|---|
-| D00 | longitudinal crack | 1 crack |
-| D10 | transverse crack | 1 crack |
-| D20 | alligator crack | 1 crack |
-| D40 | pothole | 0 pothole |
-| — | (no manholes in RDD) | — |
-
-Only the RDD "train" folder has public labels: all its 2829 images are used as a
-**test set** (the model never trains on them). Result: 197 potholes, 1548 cracks,
-1757 images without damage. Since RDD has no manholes, the Czech results use only
-the 2 shared classes (pothole, crack).
-
-### Step 4: training
-
-```bash
-python scripts/train.py yolo11n_640 runs           # <experiment name> <output folder>
-python scripts/train.py yolo11n_640 runs_test 3    # quick test: only 3 epochs (1-2 minutes on a GPU)
-```
-
-`train.py` has one dictionary `BASE` with the settings shared by all the experiments
-(100 epochs maximum, early stopping after 20 epochs without improvement, 640 px images,
-batch 16, seed 0) and one dictionary per experiment with **only what it changes**:
-
-| Experiment | What changes with respect to `yolo11n_640` | Question it answers |
-|---|---|---|
-| `yolo11n_640` | nothing (COCO weights, all layers trained, default augmentation) | reference model |
-| `yolo11n_1280` | 1280 px images, batch 8 | does a higher resolution help with small damage? |
-| `yolo11n_scratch` | random weights (`yolo11n.yaml` instead of `yolo11n.pt`) | how much does COCO pretraining help? |
-| `yolo11n_frozen` | backbone frozen (layers 0-10), only neck and head trained | is it enough to retrain the last layers? |
-| `yolo11n_noaug` | no data augmentation | how much does augmentation help? |
-| `yolo11n_lightaug` | weaker augmentation, no mosaic | |
-| `yolo11n_strongaug` | stronger augmentation (brightness, rotation, zoom, mixup) | does more variety help on another country? |
-
-Changing **one thing at a time** means that every difference in the results can be
-explained by that one change.
-
-Note: with a *relative* output folder (e.g. `runs`), Ultralytics 8.4 saves the results in
-`runs/detect/<output folder>/<experiment>/`; with an absolute one (e.g. `/kaggle/working/runs`,
-as used for the real trainings) exactly in `<output folder>/<experiment>/`.
-
-The experiments were trained on **Kaggle** (free T4 GPU, 15-30 minutes each), because
-Colab stops long GPU sessions. Each run saves in `runs/<experiment>/`:
-`weights/best.pt` (the epoch with the best validation mAP), `results.csv` and
-`results.png` (metrics and losses at every epoch) and `args.yaml` (all the settings used).
-
-### Step 5: evaluation
-
-```bash
-python scripts/evaluate.py runs                  # all the models
-python scripts/evaluate.py runs yolo11n_640      # one model only
-```
-
-Each model (`best.pt`, the epoch with the best **validation** mAP) is evaluated on the
-**test** images of both test sets, with the same image size used in training. The test
-images were never used for training nor for choosing the epoch, so these numbers are an
-honest estimate on new roads. The script reports, for every model and test set:
-
-- **AP50 of each class**: the area under the precision-recall curve of that class, where a
-  prediction counts as correct if its box overlaps a true box with IoU ≥ 0.5;
-- **mAP50**: the mean of the AP50 of the classes;
-- **mAP50-95**: the same, averaged over 10 IoU thresholds from 0.50 to 0.95 (stricter: it
-  also rewards precise boxes);
-- **mAP50 (pothole+crack)**: the mean over the 2 classes that exist in both test sets,
-  for a fair comparison between Rome and Czech.
-
-### Step 6: zero-shot baseline
-
-```bash
-python scripts/evaluate_zeroshot.py
-```
-
-Do we really need to train a network? **YOLO-World** (`yolov8s-worldv2.pt`) is an
-open-vocabulary detector: it was pretrained on large image-text datasets and finds objects
-described with **words**, through a CLIP text encoder. We give it our 3 classes as text
-prompts and use it **without any training on our data**.
-
-To be fair to YOLO-World, we try 3 prompt sets, choose the best one on the
-**validation** split, and use the test split only once:
-
-| Prompt set | pothole | crack | manhole |
-|---|---|---|---|
-| simple | "pothole" | "crack" | "manhole" |
-| descriptive | "pothole in the road" | "crack in the asphalt" | "manhole cover" |
-| synonyms | "hole in the road" | "road crack" | "sewer cover" |
-
-The best set on validation is **descriptive**.
-
-### Step 7: speed and size
-
-```bash
-python scripts/benchmark.py runs
-```
-
-For YOLO11n 640, YOLO11n 1280 and YOLO-World, the script measures the **size** (parameters,
-GFLOPs = billions of operations per image, weights file in MB) and the **time per image**,
-one image at a time like in the app, on the CPU and (if available) on the GPU. The time is
-split into the 3 steps of the pipeline: pre-processing, network, post-processing (NMS).
-50 test images are timed, after 5 warm-up images that are not counted.
-
-### Step 8: figures
-
-```bash
-python scripts/make_figures.py runs/yolo11n_640/weights/best.pt 640
-```
-
-Makes the 3 figures in `figures/`: classical image processing on 3 Rome test images, and true
-boxes (green) vs predictions (red) on 6 random test images of Rome and of the Czech Republic.
-
-### Step 9: the app
-
-```bash
-python app.py
-```
-
-Starts the Gradio web app and prints a public link (see [The application](#7-the-application)).
-It needs the weights in `weights/` and the example images in `examples/`.
+| 1 | `python scripts/download_data.py` | downloads the Rome dataset from Zenodo |
+| 2 | `python scripts/prepare_data.py` | converts the labels to YOLO format, splits train / val / test by groups |
+| 3 | `python scripts/download_rdd_czech.py`<br>`python scripts/prepare_rdd_czech.py` | downloads and converts the Czech test set (RDD2022) |
+| 4 | `python scripts/train.py <experiment> runs` | fine-tunes YOLO11n (7 experiments) |
+| 5 | `python scripts/evaluate.py runs` | measures every model on the Rome and Czech test sets |
+| 6 | `python scripts/evaluate_zeroshot.py` | zero-shot baseline with YOLO-World |
+| 7 | `python scripts/benchmark.py runs` | size and speed on CPU and GPU |
+| 8 | `python scripts/make_figures.py <weights>` | the figures of this README |
+| 9 | `python app.py` | starts the web app |
 
 ## 3. Dataset
 
-**Source.** *Road Damage Dataset: Potholes, Cracks and Manholes*
-(Giordani et al., Scientific Reports, 2026), license CC BY 4.0,
-[Zenodo](https://doi.org/10.5281/zenodo.17834373).
+**Rome (training and test).** *Road Damage Dataset: Potholes, Cracks and Manholes*
+(Giordani et al., *Scientific Reports*, 2026, CC BY 4.0, [Zenodo](https://doi.org/10.5281/zenodo.17834373)):
+2009 images (640×360) of Rome and nearby towns, 1907 of them are frames of a GoPro mounted on a
+moving car and 102 are phone photos. 3 classes: pothole (1261 boxes), crack (2519), manhole (957).
+The labels give the 4 corners of each box, converted to the YOLO format (center, width, height).
 
-- 2009 images (640×360) from Rome and nearby towns (e.g. Sacrofano)
-- 1907 video frames from a GoPro HERO7 mounted on a moving vehicle
-- 102 photos from a Samsung Galaxy A14 (static captures)
-- 3 classes: `0 pothole` (1261), `1 crack` (2519), `2 manhole` (957)
-
-**Label conversion.** Each label gives the 4 corners of the box
-(8 normalized numbers). Boxes are axis-aligned, so `prepare_data.py`
-converts them to YOLO format (center x, center y, width, height)
-using the min/max of the corners.
-
-**Train/val/test split without data leakage.** Consecutive frames of a
-video look almost identical. With a random split, the same pothole could
-appear in both train and test, and the test mAP would be inflated.
-We therefore split by *groups* of images taken close in time, and each
-group goes entirely into one split:
+**A split without data leakage.** Consecutive video frames are almost identical: with a random
+split, a frame could be in train and the frame one second later in test, and the model would be
+tested on a road it has practically already seen. The test mAP would then measure *memory*, not
+the ability to find damage on new roads. So we split by **groups** of images taken close in
+time, read from the file name, and a group always goes entirely into one split:
 
 | Image type | Example name | Group |
 |---|---|---|
-| GoPro frame with timestamp | `vlcsnap-2025-02-19-14h00m39s870` | 5-minute window (vehicle moving → different road) |
+| GoPro frame with time | `vlcsnap-2025-02-19-14h00m39s870` | 5-minute window (the car has moved to another road) |
 | GoPro numbered frame | `vlcsnap-00081` | block of 20 consecutive numbers |
-| Phone photo | `20250216_164325` | whole day (taken on foot, same damage may be photographed more than once) |
+| Phone photo | `20250216_164325` | whole day (the same damage may be photographed twice) |
 
-**How the split works.**
-1. Every image gets a group from its file name (table above): 60 groups in total.
-2. The groups are shuffled with a fixed seed (42), so the split is the same every time.
-3. The shuffled groups fill train until 70% of the images, then val until 85%,
-   then test. **A group is never split**: if it crosses the 70% limit,
-   it goes entirely into train. This is why the final split is ~72 / 14 / 15%.
-
-Example with 100 images:
-
-| Group (after shuffling) | Images | Already assigned | Goes to |
-|---|---|---|---|
-| A | 30 | 0 | train |
-| B | 25 | 30 | train |
-| C | 20 | 55 (< 70) | train (whole group, even if it ends at 75) |
-| D | 10 | 75 (≥ 70, < 85) | val |
-| E | 15 | 85 (≥ 85) | test |
-
-> **Why this step is essential for reliable results.** Without groups, two frames
-> taken one second apart (same road, same pothole) could end up one in train and
-> one in test. The model would then be tested on images it has practically
-> already seen, and the test mAP would measure *memory*, not the ability to
-> detect damage on new roads. With the group split, every test image comes from
-> a stretch of road that the model **never saw** during training.
->
-> Note: the dataset paper uses a **random** split, so its numbers are not directly
-> comparable with ours: our test is harder, but more honest.
+The 60 groups are shuffled with a fixed seed and assigned to train (~70%), val (~15%) and test
+(~15%). Every test image comes from a stretch of road the model **never saw** in training.
+For reference, the dataset paper reports mAP50 0.454 on validation for YOLO11n, with a random
+split at image level and tuned hyperparameters: our protocol is stricter, so the numbers are not
+directly comparable.
 
 | Split | Images | Pothole | Crack | Manhole |
 |---|---|---|---|---|
@@ -352,20 +117,149 @@ Example with 100 images:
 | val | 277 | 195 | 328 | 140 |
 | test | 292 | 208 | 451 | 111 |
 
+**Czech Republic (test only).** To test the model on roads of another country we use the 2829
+Czech images of RDD2022 (Arya et al., 2024): another camera, other roads, other annotators.
+Their crack types (D00, D10, D20) become *crack* and D40 becomes *pothole*; RDD has no
+manholes, so the Czech results use only these 2 classes. The model never trains on them.
+
 ## 4. The neural network
 
-*(TODO)*
+### What the network must produce
+
+The task is **object detection**: for an input image, a list of boxes, each with 4 coordinates,
+a class (pothole, crack, manhole) and a confidence between 0 and 1. YOLO ("You Only Look Once",
+Redmon et al., 2016) does this with **a single forward pass** of a convolutional network over the
+whole image, which makes it fast enough for real time. We use **YOLO11n** (Ultralytics, 2024),
+the smallest model of the YOLO11 family: 2.6 M parameters and 6.6 GFLOPs per 640×640 image.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    A["image<br>640×640×3"] --> B["Backbone<br>Conv + C3k2 blocks<br>stride 2 → 320, 160, 80, 40, 20<br>+ SPPF + C2PSA (attention)"]
+    B -- "80×80, 40×40, 20×20<br>feature maps" --> C["Neck<br>upsample + concatenate<br>(multi-scale fusion)"]
+    C -- "80×80 · 40×40 · 20×20" --> D["Head (Detect)<br>per cell: box + 3 class scores<br>8400 candidates"]
+    D --> E["confidence threshold<br>+ NMS"] --> F["final boxes"]
+```
+
+The network is built from the elements of a convolutional neural network:
+
+- **Backbone (layers 0-10): feature extraction.** Each `Conv` block is a 3×3 **convolution**
+  (learned filters that slide over the image) + **batch normalization** + **SiLU activation**
+  (a smooth version of ReLU: `x · sigmoid(x)`, almost equal to ReLU for positive values, but it
+  lets small negative values through instead of cutting them to 0). Several convolutions have
+  **stride 2** and halve width and height, so a 640×640 image becomes feature maps of 80×80,
+  40×40 and 20×20 cells: smaller but deeper (up to 256 channels), and each cell "sees" a larger
+  part of the image. The first layers learn edges and colours, the deeper ones textures (broken
+  asphalt) and shapes (a round cover). Three kinds of blocks are repeated:
+  - `C3k2`: a group of convolutions where part of the input **skips** the convolutions and is
+    joined again at the end (a shortcut, the same idea as in ResNet): the information and the
+    gradient flow more easily, with fewer computations (Ultralytics' version of a *CSP* block);
+  - `SPPF`: **max pooling** applied three times in a row, with the results put together: each
+    cell gets information about regions of different sizes around it (a pothole can be small or large);
+  - `C2PSA`: a **self-attention** block (the idea of Transformers): every position of the map can
+    look at all the others, so distant parts of the image are related (a shadow and the car that
+    casts it). It is expensive, so it is used only on the smallest map (20×20).
+- **Neck (layers 11-22): multi-scale fusion.** The neck is the middle part, between the backbone
+  and the head. The deep 20×20 map knows *what* is in the image but has lost the details: a thin
+  crack or a far pothole almost disappears. The neck **upsamples** the small maps (every value is
+  repeated to double width and height) and **concatenates** them (puts their channels side by
+  side) with the earlier, more detailed maps. The result, called a *feature pyramid*, is three
+  maps with both meaning and detail: 80×80 for small objects, 40×40 for medium ones, 20×20 for
+  large ones.
+- **Head (layer 23, `Detect`): prediction.** Every cell of the three maps proposes one box:
+  the distances from the cell to the 4 sides of the box (anchor-free) and a score for each of
+  the 3 classes. For a 640×640 image this gives 80² + 40² + 20² = **8400 candidates**. Boxes
+  below the **confidence threshold** are dropped, and **non-maximum suppression (NMS)** keeps
+  only the most confident box among those that overlap a lot (duplicates of the same object).
+
+### Compared with the YOLO studied in the course
+
+YOLO11n keeps the idea of the original YOLO (one network, one pass, a grid of predictions), but
+adds the ideas of the later detectors seen in the course (SSD, YOLOv2, Feature Pyramid Networks):
+
+| | YOLO (Redmon et al., 2016) | YOLO11n (used here) |
+|---|---|---|
+| Grid | one 7×7 grid, 2 boxes per cell: 98 boxes | three grids, 80×80, 40×40, 20×20: 8400 candidates |
+| Small objects | coarse features, fails on groups of small objects | feature pyramid (top-down path + lateral joins, as in FPN) gives fine maps strong semantics |
+| Head | 2 fully connected layers | fully convolutional, as in SSD and YOLOv2 |
+| Boxes | regressed directly (anchors arrive with YOLOv2) | anchor-free: distances from the cell to the 4 sides of the box |
+| Classes | one class distribution per cell | class scores for every candidate |
+| Layers | 24 convolutions + 2 FC, leaky ReLU | convolutions with batch norm (from YOLOv2) and SiLU, shortcut blocks (C3k2), attention (C2PSA) |
+| Loss | sum-squared error, weights λcoord / λnoobj, √w and √h for small boxes | a box loss based on IoU (overlap) + classification loss + DFL |
+| Pretraining | ImageNet classification, backbone only | COCO detection, the whole detector |
+
+Three lessons of the course show up in our own experiments. **Input resolution** is the main
+accuracy/speed knob (SSD300 → SSD512 in the lecture; here 640 → 1280 px: +8% mAP50, 2.8× slower
+on a CPU). **Augmentation** is not a detail (the largest single gain in the SSD ablation; here
+mAP50 goes from 0.204 without augmentation to 0.350). And the **network forward pass dominates**
+the time (about 80% of SSD's; here 50 of the 52 ms per image on a CPU, while pre-processing and
+post-processing with NMS together take less than 2 ms).
+
+### Training: loss and optimization
+
+During training the predicted boxes are matched with the true boxes and three **losses** are
+minimized together (they are the curves in `results.png`): **box loss** (how much the box
+is shifted or of the wrong size), **classification loss** (binary cross-entropy: wrong class)
+and **DFL loss** (precision of the box sides). The optimizer (AdamW, chosen
+automatically by Ultralytics) updates the 2.6 M weights by **gradient descent**, one batch of 16
+images at a time. Two tools fight **overfitting** on our small dataset: **data augmentation**
+(random changes of colour, position, scale and mosaics of 4 images at every epoch) and
+**early stopping** (training stops when the validation mAP has not improved for 20 epochs, and
+we keep the best epoch).
+
+### Pretrained weights and fine-tuning
+
+Training 2.6 M weights from random values needs far more than our 1440 images. We start from
+the official `yolo11n.pt` weights, trained by Ultralytics on **COCO** (Lin et al., 2014):
+about 118,000 images with 80 classes of everyday objects (people, cars, bicycles, animals...).
+COCO has no potholes, but what the first layers learned (edges, textures, shapes, the
+difference between a shadow and an object) is useful for asphalt too: this is **transfer
+learning**.
+
+**Fine-tuning.** The COCO head predicts 80 classes, ours 3. Ultralytics rebuilds the last part
+of the head for 3 classes and copies all the other weights from COCO (the training log says
+*"Transferred 493/499 items from pretrained weights"*: only the 6 class-dependent tensors start
+from random values). Then **all the layers** are trained on the Rome images, so the pretrained
+weights slowly adapt to the new task. The experiments compare this with the two extremes:
+training the same network **from scratch** (random weights), and keeping the pretrained
+**backbone frozen** while training only neck and head.
 
 ## 5. Experiments
 
-*(TODO)*
+All the experiments fine-tune YOLO11n on the Rome train split, on Kaggle (T4 GPU), with the
+same settings: at most 100 epochs, early stopping after 20 epochs without improvement on the
+validation split, `best.pt` = the epoch with the best validation mAP. Each experiment changes
+**one thing** with respect to the reference model, so every difference in the results can be
+explained by that change:
+
+| Experiment | What changes | Question |
+|---|---|---|
+| **YOLO11n 640** | nothing: COCO weights, all layers trained, default augmentation | reference model |
+| YOLO11n 1280 | input images of 1280 px instead of 640 | does a higher resolution help with small damage? |
+| from scratch | random weights instead of COCO | how much does pretraining help? |
+| frozen backbone | backbone (layers 0-10) not trained, only neck and head | is it enough to retrain the last layers? |
+| no / light / strong augmentation | less or more random changes to the training images | how much does augmentation help, and does it help on another country? |
+
+**Zero-shot baseline.** Do we need to train at all? **YOLO-World** (Cheng et al., 2024) is an
+open-vocabulary detector: thanks to a CLIP text encoder it finds objects described with
+**words**. We use it **without any training on our data**, with the 3 classes written as text
+prompts. To be fair, we try 3 sets of prompts, choose the best on the validation split
+("pothole in the road", "crack in the asphalt", "manhole cover") and use the test split once.
 
 ## 6. Results
+
+**Metrics.** A predicted box is correct if it has the right class and overlaps a true box with
+**IoU ≥ 0.5** (area of the intersection / area of the union). The **AP50** of a class is the area
+under its precision-recall curve (precision: how many predictions are right; recall: how many
+true damages are found). **mAP50** is the mean over the classes; **mAP50-95** repeats the
+computation for IoU from 0.50 to 0.95 and is stricter (it also rewards precise boxes).
 
 ### Rome test set (292 images, roads never seen in training)
 
 | Model | Pothole AP50 | Crack AP50 | Manhole AP50 | **mAP50** | mAP50-95 |
 |---|---|---|---|---|---|
+| *YOLO-World, zero-shot (baseline)* | *0.003* | *0.000* | *0.153* | *0.052* | *0.017* |
 | YOLO11n 640 (reference) | 0.222 | 0.212 | 0.616 | 0.350 | 0.154 |
 | YOLO11n 1280 | 0.264 | 0.224 | 0.644 | **0.377** | **0.163** |
 | frozen backbone | 0.279 | 0.207 | 0.536 | 0.341 | 0.158 |
@@ -374,7 +268,30 @@ Example with 100 images:
 | light augmentation | 0.254 | 0.077 | 0.520 | 0.284 | 0.130 |
 | strong augmentation | 0.146 | 0.128 | 0.508 | 0.261 | 0.116 |
 
-| YOLO-World zero-shot (no training) | 0.003 | 0.000 | 0.153 | 0.052 | 0.017 |
+**What the results say.**
+
+- **Fine-tuning is needed.** YOLO-World, used without training, reaches mAP50 0.052: 7 times
+  less than our fine-tuned YOLO11n (0.350), with a model 5 times bigger. It finds only some
+  manholes ("manhole cover" is a common object in web images) and almost never potholes and
+  cracks: a general model does not know a specialised domain, labelled examples are needed.
+- **COCO pretraining matters.** The same network trained from scratch loses 39% of mAP50
+  (0.214 vs 0.350): 1440 images are not enough to learn everything from zero. Freezing the
+  pretrained backbone costs almost nothing (0.341): the features learned on COCO (edges,
+  textures, shapes) are already good for roads, only neck and head need to adapt.
+- **Resolution helps small damage.** With 1280 px images small and far damage has 4 times more
+  pixels, and the model reaches the best result (0.377, +8%), mainly on potholes and manholes;
+  but it is 2.8 times slower on a CPU, so the app offers both models.
+- **Augmentation: neither too little nor too much.** Without augmentation the network memorizes
+  the training images (the validation loss rises after epoch 5: overfitting) and drops to 0.204;
+  with strong augmentation the images become too hard to learn (underfitting, 0.261). The default
+  augmentation is in the middle and is the best: an inverted U.
+- **Easy and hard classes.** Manholes are found well (AP50 ≈ 0.62): round, regular, always similar.
+  Potholes and cracks stay around 0.2: small, very different from each other, with unclear
+  borders, and even the human boxes around a cracked area are partly subjective. The figure shows
+  the typical errors: small far damage missed, dark patches taken for potholes, the same object
+  with the wrong class, crack boxes of a different size than the label.
+
+![True boxes (green) vs predictions (red) on Rome test images](figures/rome_predictions.png)
 
 ### Rome → Czech Republic (domain shift)
 
@@ -390,37 +307,26 @@ mAP50 over the 2 shared classes (pothole, crack):
 | light augmentation | 0.165 | 0.014 | −92% |
 | **strong augmentation** | 0.137 | **0.055** | **−60%** |
 
-**Why does a model trained in Rome work so much worse in the Czech Republic?** "A road is a
-road" for a person, but not for a network: it learns the statistical regularities of its
-training images, and when new images are systematically different, it makes more mistakes
-(**domain shift**). Looking at the predictions image by image
-([`figures/czech_predictions.png`](figures/czech_predictions.png)) shows two different causes.
+"A road is a road" for a person, but not for a network: it learns the regularities of its
+training images, and when new images are systematically different it makes more mistakes
+(**domain shift**). The predictions, looked at one by one, show two causes:
 
-1. **The images are really different.** All the Rome images come from the same GoPro, at the
-   same height and angle, with the orange car hood at the bottom, in the light of Rome in
-   February, on Italian asphalt with Italian road markings. The network learned to rely on
-   these details too. The Czech images come from another camera (square 600×600 images, no
-   hood), another angle, another asphalt and other markings: for example, a road arrow is
-   detected as damage, because the model never saw that kind of arrow in Rome.
-2. **The labels are drawn differently.** In the Rome dataset a crack is labelled as a damaged
-   **area** (one box around the whole broken zone). In RDD2022 every crack is a **line**
-   (longitudinal, transverse...) with its own thin box. In image `Czech_003364` the model finds
-   the damaged zone and draws one large box, as it learned in Rome, while RDD has three small
-   boxes inside it: the large box overlaps each small one with IoU < 0.5, so the metric counts
-   one false alarm and three missed cracks. On the other hand, thin isolated cracks, carefully
-   labelled in RDD, are often ignored, because in Rome a single thin crack was usually not
-   labelled on its own.
+1. **Different images.** All the Rome images come from the same GoPro (same height and angle,
+   orange car hood at the bottom), with Italian asphalt and road markings, and the network also
+   learned to rely on these details. The Czech images come from another camera and angle, with
+   other asphalt and markings: for example, a road arrow is detected as damage.
+2. **Different labelling rules.** In Rome a crack is labelled as a damaged **area** (one box);
+   in RDD2022 every crack is a **line** with its own thin box. In image `Czech_003364` the model
+   draws one large box over the damaged zone, while RDD has three small boxes inside it: the
+   overlap with each is below IoU 0.5, so the metric counts one false alarm and three missed cracks.
 
-So part of the ~80% drop is a real failure of the model (cause 1) and part is a difference in
-the labelling rules that the metric cannot see (cause 2); the numbers alone cannot separate
-them. A clue for cause 1: the model trained with **strong augmentation**, which saw more varied
-images (brightness, rotation, zoom), loses the least (−60% instead of −79%): more variety during
-training means less dependence on the details of Rome. It is worse on Rome, though, so there is
-a trade-off between in-domain accuracy and robustness.
+The numbers alone cannot separate the two causes. A clue for the first one: the model trained
+with **strong augmentation** (more varied images) loses the least, −60% instead of −79%, but it is
+worse on Rome: a trade-off between in-domain accuracy and robustness.
 
 ![True boxes (green) vs predictions (red) on Czech images](figures/czech_predictions.png)
 
-### Speed and size (one image at a time, Kaggle: CPU and Tesla T4 GPU)
+### Speed and size (one image at a time, Kaggle CPU and Tesla T4 GPU)
 
 | Model | Parameters | GFLOPs | Weights | CPU | GPU (T4) |
 |---|---|---|---|---|---|
@@ -428,21 +334,17 @@ a trade-off between in-domain accuracy and robustness.
 | YOLO11n 1280 | 2.6 M | 27.0 | 5.6 MB | 144 ms (7 images/s) | 15 ms (69 images/s) |
 | YOLO-World s | 12.8 M | 32.1 | 25.9 MB | 137 ms (7 images/s) | 12 ms (81 images/s) |
 
-Times depend on the machine: on the (slower) Google Colab CPU, YOLO11n 640 took 81 ms per image.
-
-*(TODO: discussion of the results)*
+Times depend on the machine: on the slower Google Colab CPU, YOLO11n 640 took 81 ms per image.
 
 ## 7. The application
 
 The app (`app.py`) is a [Gradio](https://www.gradio.app/) web page that runs on Google Colab
 and gives a public link that works from any browser.
 
-**What the user does:** uploads a road image (or clicks one of 4 examples from the Rome test
-set), chooses the model (640 fast / 1280 more accurate) and the confidence threshold, and
-clicks *Detect damage*.
-
-**What the user gets:** the image with the boxes, the number of detections per class, and the
-time of each step of the pipeline on the CPU or GPU.
+**Image tab.** The user uploads a road image (or clicks one of 4 examples from the Rome test
+set), chooses the model (640 fast / 1280 more accurate) and the confidence threshold, and gets
+the image with the boxes, the number of detections per class and the time of each step of the
+pipeline.
 
 **From the image to the tensor and back** (everything happens inside `model.predict()`):
 
@@ -473,9 +375,18 @@ returns in the 3 output components.
 
 ## 9. References
 
-- E. Giordani et al., Road Damage Dataset: Potholes, Cracks and Manholes,
-  *Scientific Reports* 16:15318 (2026). Data: https://doi.org/10.5281/zenodo.17834373
-- D. Arya et al., RDD2022: A multi-national image dataset for automatic road damage
-  detection, *Geoscience Data Journal* 11(4):846-862 (2024),
-  https://doi.org/10.1002/gdj3.260. Data: [FigShare](https://figshare.com/articles/dataset/RDD2022_-_The_multi-national_Road_Damage_Dataset_released_through_CRDDC_2022/21431547)
-- *(TODO: YOLO11, COCO, YOLO-World)*
+**The network (YOLO)**
+- J. Redmon, S. Divvala, R. Girshick, A. Farhadi, *You Only Look Once: Unified, Real-Time Object
+  Detection*, CVPR 2016: the original idea of YOLO (detection with a single forward pass).
+- G. Jocher, J. Qiu, *Ultralytics YOLO11* (2024), https://docs.ultralytics.com/models/yolo11/:
+  the version used here, with its pretrained weights.
+
+**Data**
+- E. Giordani et al., *Road Damage Dataset: Potholes, Cracks and Manholes*, Scientific Reports
+  16:15318 (2026), https://doi.org/10.5281/zenodo.17834373 (training and test, Rome)
+- D. Arya et al., *RDD2022: A multi-national image dataset for automatic road damage detection*,
+  Geoscience Data Journal (2024), https://doi.org/10.1002/gdj3.260 (Czech test set)
+- T.-Y. Lin et al., *Microsoft COCO: Common Objects in Context*, ECCV 2014 (pretraining data of YOLO11n)
+
+**Zero-shot baseline**
+- T. Cheng et al., *YOLO-World: Real-Time Open-Vocabulary Object Detection*, CVPR 2024
