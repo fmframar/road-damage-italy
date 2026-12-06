@@ -6,8 +6,6 @@ with a YOLO11n network fine-tuned on a dataset collected in Rome.
 Course project, CSCI 4052U Machine Learning II, Ontario Tech University (Fall 2026).
 
 - **Run the app on Google Colab:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fmframar/road-damage-italy/blob/main/notebooks/demo.ipynb) — run all the cells, then open the public `.gradio.live` link
-- **Video presentation:** *(link — TODO)*
-- **Slides (PDF):** *(link — TODO)*
 
 ---
 
@@ -371,7 +369,16 @@ returns in the 3 output components.
 
 ## 8. Screenshots
 
-*(TODO)*
+The **Image** tab running on Google Colab with a T4 GPU, on an example image from the Rome test
+set. The 1280 model finds a crack (confidence 0.45) and a pothole (0.27); the table counts the
+detections per class, and the time is split into the three steps: 20 ms = 4 ms pre-processing +
+14 ms network + 1 ms post-processing.
+
+![The Image tab of the app: input image, detected damage, detections per class and inference time](figures/app_image_tab.png)
+
+The **Video** tab works in the same way on a short video: with tracking, each damage keeps the same
+ID from frame to frame and the table counts it only once (on the T4 GPU, a 238-frame video is
+processed in about 15 s, 62 ms per frame including reading, drawing and writing the frames).
 
 ## 9. References
 
