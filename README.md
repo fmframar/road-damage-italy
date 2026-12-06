@@ -377,8 +377,7 @@ detections per class, and the time is split into the three steps: 20 ms = 4 ms p
 ![The Image tab of the app: input image, detected damage, detections per class and inference time](figures/app_image_tab.png)
 
 The **Video** tab works in the same way on a short video: with tracking, each damage keeps the same
-ID from frame to frame and the table counts it only once (on the T4 GPU, a 238-frame video is
-processed in about 15 s, 62 ms per frame including reading, drawing and writing the frames).
+ID from frame to frame and the table counts it only once.
 
 ## 9. References
 
